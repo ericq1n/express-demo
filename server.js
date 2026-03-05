@@ -1,7 +1,25 @@
 import express from 'express';
+import mysql from 'mysql2';
+import cors from 'cors';
+import 'dotenv/config';
 
-const port = process.env.PORT || 5001;
 const app = express();
+app.use(cors());
+const port = process.env.PORT || 3306;
+
+// DB connection initialization
+const db = mysql.createConnection({
+    host: process.env.DB_HOST,
+    user: process.env.DB_USER,
+    password: process.env.DB_PASSWORD,
+    database: process.env.DB_NAME,
+    port: process.env.DB_PORT,
+});
+
+db.connect(err => {
+    if (err) console.error('Error connecting to RDS:', err);
+    else console.log('Connected to Amazon RDS MySQL');
+});
 
 //middleware functions
 app.use(express.json());
@@ -11,61 +29,18 @@ next();
 });
 
 //default get route
-app.get('/', (req, res) => {
-res.send('Hello, World!');
-});
-
-//other routes
-app.get('/about', (req, res) => {
-res.send('About Page');
-});
-app.post('/submit', (req, res) => {
-res.send('Form Submitted');
-});
-app.put('/update', (req, res) => {
-res.send('Update Successful');
-});
-app.delete('/delete', (req, res) => {
-res.send('Delete Successful');
-});
-
-//employee routes
-let employeesList = [];
-app.get('/api/employees', (req, res) => {
-    res.json(employeesList);
-    });
-
-app.post('/api/employees', (req, res) => {
-    const { employee_id, name, email } = req.body;
-    // Ensure employee_id is stored as a string
-    const id = employee_id ? String(employee_id) : employee_id;
-    const newEmployee = { employee_id: id, name, email };
-    employeesList.push(newEmployee);
-    res.status(201).json(newEmployee);
-});
-
-app.put('/api/employees/:employee_id', (req, res) => {
-    const { employee_id } = req.params;
-    const { name, email } = req.body;
-    // Coerce types to string for a reliable comparison
-    const targetId = String(employee_id);
-    const updatedEmployee = { employee_id: targetId, name, email };
-    employeesList = employeesList.map(employee =>
-        String(employee.employee_id) === targetId ? updatedEmployee : employee
-    );
-    res.json(updatedEmployee);
-});
-
-app.delete('/api/employees/:employee_id', (req, res) => {
-    const { employee_id } = req.params;
-    const targetId = String(employee_id);
-    const originalLength = employeesList.length;
-    employeesList = employeesList.filter(employee => String(employee.employee_id) !== targetId);
-    if (employeesList.length === originalLength) {
-        return res.status(404).json({ error: 'Employee not found' });
+// Define a route to fetch data from the database
+app.get('/employees', (req, res) => {
+  db.query('SELECT * FROM employees;', (err, results) => {
+    if (err) {
+      console.error('Error executing query:', err);
+      res.status(500).send('Error executing query');
+      return;
     }
-    res.status(204).send();
+    res.json(results);
+  });
 });
+
 
 //error handling middleware
 app.use((err, req, res, next) => {
